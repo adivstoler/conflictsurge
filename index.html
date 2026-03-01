@@ -1,0 +1,1560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>ConflictSurge — Live Conflict Market Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Syne+Mono&family=Newsreader:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#0a0a0f; --surface:#111118; --surface2:#16161f; --border:#1f1f2e;
+  --accent:#e63946; --gold:#f4a261; --green:#2ec4b6; --red:#e63946;
+  --muted:#5a5a7a; --text:#e8e8f2;
+  --mono:'Syne Mono',monospace; --sans:'Syne',sans-serif; --serif:'Newsreader',serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:var(--serif);min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 60% 40% at 80% 20%,rgba(230,57,70,.04),transparent 60%),radial-gradient(ellipse 40% 60% at 20% 80%,rgba(244,162,97,.03),transparent 60%);pointer-events:none;z-index:0;}
+
+/* HEADER */
+.hdr{position:sticky;top:0;z-index:50;background:rgba(10,10,15,.97);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 20px;height:52px;gap:12px;}
+.logo{font-family:var(--sans);font-weight:800;font-size:18px;letter-spacing:4px;flex-shrink:0;}
+.logo span{color:var(--accent);}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);animation:pulse 2s infinite;flex-shrink:0;}
+@keyframes pulse{50%{opacity:.3;transform:scale(.7);}}
+.tier-pill{font-family:var(--mono);font-size:8px;letter-spacing:2px;padding:2px 8px;text-transform:uppercase;border-radius:2px;flex-shrink:0;}
+.tier-pill.free{border:1px solid rgba(255,255,255,.15);color:rgba(255,255,255,.4);}
+.tier-pill.pro{border:1px solid var(--gold);color:var(--gold);background:rgba(244,162,97,.08);}
+
+/* TICKER */
+.ticker-wrap{flex:1;overflow:hidden;position:relative;height:100%;display:flex;align-items:center;min-width:0;}
+.ticker-wrap::before,.ticker-wrap::after{content:'';position:absolute;top:0;bottom:0;width:32px;z-index:2;}
+.ticker-wrap::before{left:0;background:linear-gradient(90deg,rgba(10,10,15,.97),transparent);}
+.ticker-wrap::after{right:0;background:linear-gradient(-90deg,rgba(10,10,15,.97),transparent);}
+.ticker-inner{display:flex;white-space:nowrap;animation:tickMove 35s linear infinite;}
+@keyframes tickMove{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.tick{font-family:var(--mono);font-size:10px;padding:0 14px;display:inline-flex;align-items:center;gap:6px;color:var(--muted);border-right:1px solid var(--border);}
+.tick .sym{color:var(--text);font-weight:600;}
+.tick .up{color:var(--green);} .tick .dn{color:var(--red);}
+.hdr-right{display:flex;align-items:center;gap:8px;flex-shrink:0;}
+.hdr-time{font-family:var(--mono);font-size:9px;color:var(--muted);display:none;}
+.hdr-btn{font-family:var(--mono);font-size:9px;letter-spacing:1px;padding:6px 12px;cursor:pointer;text-transform:uppercase;border:none;transition:all .2s;white-space:nowrap;}
+.hdr-btn.upgrade{background:var(--accent);color:white;}
+.hdr-btn.upgrade:hover{opacity:.85;}
+.hdr-btn.ghost{background:rgba(255,255,255,.05);color:var(--muted);border:1px solid var(--border);}
+.hdr-btn.ghost:hover{color:var(--text);}
+
+/* STATUS BAR */
+.status-bar{background:var(--surface);border-bottom:1px solid var(--border);padding:8px 20px;display:flex;align-items:center;gap:14px;font-family:var(--mono);font-size:9px;flex-wrap:wrap;position:relative;z-index:1;}
+.status-item{display:flex;align-items:center;gap:6px;color:var(--muted);}
+.status-item .val{color:var(--text);font-weight:600;}
+.status-item .val.up{color:var(--green);} .status-item .val.dn{color:var(--red);}
+.status-sep{color:var(--border);}
+.api-status{margin-left:auto;display:flex;align-items:center;gap:5px;font-size:8px;letter-spacing:1px;text-transform:uppercase;}
+.api-dot{width:5px;height:5px;border-radius:50%;}
+.api-dot.live{background:var(--green);box-shadow:0 0 6px var(--green);}
+.api-dot.loading{background:var(--gold);animation:pulse 1s infinite;}
+.api-dot.err{background:var(--red);}
+
+/* LAYOUT */
+.body{display:grid;grid-template-columns:1fr 320px;min-height:calc(100vh - 88px);position:relative;z-index:1;}
+.main{padding:20px;border-right:1px solid var(--border);min-width:0;}
+.side{padding:16px;background:var(--surface);overflow-y:auto;}
+
+/* THREAT */
+.threat{background:var(--surface2);border:1px solid var(--border);border-left:3px solid var(--accent);padding:12px 16px;display:flex;align-items:center;gap:14px;margin-bottom:18px;flex-wrap:wrap;gap:10px;}
+.threat-lbl{font-family:var(--mono);font-size:8px;letter-spacing:3px;color:var(--muted);text-transform:uppercase;}
+.threat-val{font-family:var(--sans);font-weight:800;font-size:14px;letter-spacing:2px;color:var(--accent);}
+.threat-bar{flex:1;min-width:80px;height:3px;background:var(--border);}
+.threat-fill{height:100%;width:74%;background:linear-gradient(90deg,var(--gold),var(--accent));}
+.threat-desc{font-family:var(--mono);font-size:8px;color:var(--muted);max-width:220px;line-height:1.6;}
+
+/* SECTION HEADER */
+.sec-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.sec-title{font-family:var(--sans);font-weight:700;font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--muted);}
+.sec-note{font-family:var(--mono);font-size:8px;color:var(--muted);}
+
+/* NEWS CARDS */
+.news-stack{display:flex;flex-direction:column;gap:1px;}
+.ncard{background:var(--surface);border:1px solid var(--border);padding:16px 18px;position:relative;transition:border-color .15s;}
+.ncard::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;}
+.ncard.high::before{background:var(--accent);}
+.ncard.medium::before{background:var(--gold);}
+.ncard.low::before{background:var(--green);}
+.ncard:hover{border-color:rgba(230,57,70,.3);}
+.nc-meta{display:flex;align-items:center;gap:8px;margin-bottom:7px;}
+.nc-src{font-family:var(--mono);font-size:8px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;}
+.nc-time{font-family:var(--mono);font-size:8px;color:var(--muted);}
+.nc-tag{margin-left:auto;font-family:var(--mono);font-size:7px;letter-spacing:1px;padding:2px 7px;text-transform:uppercase;}
+.nc-tag.high{color:var(--accent);border:1px solid rgba(230,57,70,.3);background:rgba(230,57,70,.07);}
+.nc-tag.medium{color:var(--gold);border:1px solid rgba(244,162,97,.3);background:rgba(244,162,97,.07);}
+.nc-tag.low{color:var(--green);border:1px solid rgba(46,196,182,.3);background:rgba(46,196,182,.07);}
+.nc-head{font-family:var(--sans);font-weight:700;font-size:14px;line-height:1.35;margin-bottom:6px;}
+.nc-body{font-size:12px;line-height:1.65;color:#9090aa;font-weight:300;}
+.nc-ai{margin-top:10px;padding:10px 12px;background:rgba(244,162,97,.05);border:1px solid rgba(244,162,97,.15);border-left:2px solid var(--gold);}
+.nc-ai-lbl{font-family:var(--mono);font-size:7px;letter-spacing:2px;color:var(--gold);text-transform:uppercase;margin-bottom:4px;}
+.nc-ai-txt{font-size:11px;line-height:1.6;color:#9090aa;}
+.nc-ai-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;}
+.live-btn{font-family:var(--mono);font-size:7px;letter-spacing:1px;padding:3px 9px;background:transparent;border:1px solid rgba(123,104,238,.4);color:#9b8fef;cursor:pointer;text-transform:uppercase;transition:all .2s;white-space:nowrap;}
+.live-btn:hover{background:rgba(123,104,238,.12);}
+.nc-link{display:inline-block;margin-top:8px;font-family:var(--mono);font-size:8px;letter-spacing:1px;color:var(--muted);text-decoration:none;text-transform:uppercase;border-bottom:1px solid var(--border);}
+
+/* PAYWALL */
+.pw{background:var(--surface2);border:1px solid var(--border);border-top:2px solid var(--accent);padding:24px;text-align:center;}
+.pw-title{font-family:var(--sans);font-weight:800;font-size:17px;margin-bottom:6px;}
+.pw-sub{font-size:12px;color:var(--muted);font-weight:300;line-height:1.6;margin-bottom:16px;}
+.pw-btn{background:var(--accent);color:white;border:none;font-family:var(--sans);font-weight:700;font-size:12px;letter-spacing:1px;padding:11px 24px;cursor:pointer;text-transform:uppercase;transition:opacity .2s;}
+.pw-btn:hover{opacity:.85;}
+
+/* MARKET CARDS */
+.mkt-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:16px;}
+.mkt-card{background:var(--bg);border:1px solid var(--border);padding:10px 12px;transition:border-color .2s;position:relative;overflow:hidden;}
+.mkt-card:hover{border-color:rgba(230,57,70,.25);}
+.mkt-card.updating::after{content:'';position:absolute;inset:0;background:rgba(46,196,182,.04);animation:flash .4s ease;}
+@keyframes flash{0%{opacity:1}100%{opacity:0}}
+.mkt-sym{font-family:var(--sans);font-weight:800;font-size:13px;letter-spacing:1px;}
+.mkt-name{font-family:var(--mono);font-size:7px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;}
+.mkt-price{font-family:var(--mono);font-size:14px;font-weight:600;}
+.mkt-chg{font-family:var(--mono);font-size:10px;margin-top:2px;}
+.mkt-chg.up{color:var(--green);} .mkt-chg.dn{color:var(--red);}
+.mkt-spark{display:flex;align-items:flex-end;gap:1px;height:18px;margin-top:6px;}
+.spark-b{flex:1;border-radius:1px;min-height:2px;}
+.mkt-loading{font-family:var(--mono);font-size:10px;color:var(--muted);text-align:center;padding:16px;grid-column:1/-1;}
+
+/* ALERTS */
+.alert-box{background:var(--bg);border:1px solid var(--border);padding:12px;margin-bottom:12px;}
+.alert-row{display:flex;gap:6px;margin:8px 0;}
+.alert-inp{flex:1;background:var(--surface2);border:1px solid var(--border);color:var(--text);font-family:var(--mono);font-size:10px;padding:7px 9px;outline:none;min-width:0;}
+.alert-inp:focus{border-color:var(--accent);}
+.alert-inp::placeholder{color:var(--muted);}
+.alert-add{background:var(--accent);color:white;border:none;font-family:var(--mono);font-size:13px;padding:7px 12px;cursor:pointer;transition:opacity .2s;flex-shrink:0;}
+.alert-add:hover{opacity:.85;}
+.alert-tags{display:flex;flex-wrap:wrap;gap:5px;}
+.atag{font-family:var(--mono);font-size:8px;letter-spacing:1px;padding:3px 8px;background:var(--surface2);border:1px solid var(--border);color:var(--muted);display:flex;align-items:center;gap:5px;}
+.atag-x{cursor:pointer;color:var(--muted);transition:color .2s;font-size:12px;line-height:1;}
+.atag-x:hover{color:var(--accent);}
+
+/* LOCKED BOX */
+.locked-box{background:var(--surface2);border:1px dashed var(--border);padding:14px;text-align:center;margin-bottom:10px;}
+.lb-title{font-family:var(--sans);font-weight:700;font-size:12px;margin-bottom:4px;}
+.lb-sub{font-size:11px;color:var(--muted);font-weight:300;margin-bottom:10px;line-height:1.5;}
+.lb-btn{font-family:var(--mono);font-size:8px;letter-spacing:2px;background:var(--accent);color:white;border:none;padding:7px 16px;cursor:pointer;text-transform:uppercase;transition:opacity .2s;}
+.lb-btn:hover{opacity:.85;}
+
+/* EXPORT */
+.export-btn{width:100%;font-family:var(--mono);font-size:8px;letter-spacing:2px;padding:10px;cursor:pointer;text-transform:uppercase;transition:all .2s;border:1px solid var(--gold);background:rgba(244,162,97,.06);color:var(--gold);margin-top:6px;}
+.export-btn:hover{background:rgba(244,162,97,.12);}
+
+/* PRO BRIEFING */
+.briefing-box{background:var(--surface2);border:1px solid var(--border);border-top:2px solid #7b68ee;padding:14px 16px;margin-bottom:2px;}
+.briefing-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+.briefing-title{font-family:var(--sans);font-weight:700;font-size:10px;letter-spacing:3px;text-transform:uppercase;color:#9b8fef;}
+.briefing-btn{font-family:var(--mono);font-size:8px;letter-spacing:1px;padding:5px 12px;background:rgba(123,104,238,.12);border:1px solid rgba(123,104,238,.4);color:#9b8fef;cursor:pointer;text-transform:uppercase;transition:all .2s;}
+.briefing-btn:hover{background:rgba(123,104,238,.2);}
+.briefing-out{display:none;font-family:var(--serif);font-size:12px;line-height:1.75;color:var(--text);margin-bottom:6px;}
+.briefing-hint{font-family:var(--mono);font-size:8px;color:var(--muted);}
+
+/* QUICK ADD CHIPS */
+.chip{font-family:var(--mono);font-size:8px;padding:3px 7px;background:var(--surface2);border:1px solid var(--border);color:var(--muted);cursor:pointer;transition:all .2s;}
+.chip:hover{border-color:var(--accent);color:var(--text);}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;}
+.chip-label{font-family:var(--mono);font-size:8px;letter-spacing:1px;color:var(--muted);margin-top:8px;text-transform:uppercase;}
+
+/* MODAL */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:200;align-items:center;justify-content:center;padding:20px;}
+.modal-bg.open{display:flex;}
+.umodal{background:var(--surface);border:1px solid var(--border);border-top:2px solid var(--accent);width:500px;max-width:100%;max-height:90vh;overflow-y:auto;}
+.um-hdr{background:var(--surface2);padding:22px 26px;border-bottom:1px solid var(--border);}
+.um-title{font-family:var(--sans);font-weight:800;font-size:22px;letter-spacing:-0.5px;margin-bottom:4px;}
+.um-sub{font-size:12px;color:var(--muted);font-weight:300;}
+.um-body{padding:22px 26px;}
+.um-feats{display:flex;flex-direction:column;gap:10px;margin-bottom:20px;}
+.um-feat{display:flex;gap:10px;align-items:flex-start;padding:10px;background:var(--bg);border:1px solid var(--border);}
+.um-fi{font-size:16px;flex-shrink:0;}
+.um-ft{font-family:var(--sans);font-weight:700;font-size:12px;margin-bottom:2px;}
+.um-fd{font-size:11px;color:var(--muted);font-weight:300;line-height:1.5;}
+.um-price-row{background:var(--surface2);border:1px solid var(--border);padding:16px 18px;display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.um-price{font-family:var(--sans);font-weight:800;font-size:28px;letter-spacing:-1px;}
+.um-pnote{font-family:var(--mono);font-size:8px;color:var(--muted);letter-spacing:1px;text-align:right;line-height:1.8;}
+.um-cta{width:100%;background:var(--accent);color:white;border:none;font-family:var(--sans);font-weight:700;font-size:13px;letter-spacing:1px;padding:14px;cursor:pointer;text-transform:uppercase;transition:opacity .2s;}
+.um-cta:hover{opacity:.88;}
+.um-skip{display:block;text-align:center;font-family:var(--mono);font-size:8px;color:var(--muted);margin-top:10px;cursor:pointer;letter-spacing:1px;text-transform:uppercase;}
+.um-skip:hover{color:var(--text);}
+
+/* TOAST */
+.toast{position:fixed;bottom:20px;right:20px;background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--gold);padding:12px 16px;font-family:var(--mono);font-size:11px;z-index:300;transform:translateX(140%);transition:transform .3s ease;max-width:260px;line-height:1.5;}
+.toast.show{transform:translateX(0);}
+.toast-title{color:var(--gold);font-size:8px;letter-spacing:2px;text-transform:uppercase;margin-bottom:3px;}
+
+/* AI LOADING */
+.ai-loading{color:#9b8fef;font-family:var(--mono);font-size:10px;}
+.ai-loading::after{content:'...';animation:blink 1s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+@keyframes fadeSlide{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── MOBILE ── */
+@media(max-width:768px){
+  /* Header */
+  .hdr{padding:0 12px;height:48px;gap:8px;}
+  .logo{font-size:15px;letter-spacing:2px;}
+  .hdr-time{display:none;}
+  .hdr-btn.ghost{display:none;}
+  .hdr-btn.upgrade{font-size:8px;padding:5px 10px;}
+
+  /* Status bar — compact */
+  .status-bar{padding:6px 12px;gap:8px;font-size:8px;}
+  .status-sep{display:none;}
+  .status-item:nth-child(n+4){display:none;}
+  .api-status{font-size:7px;}
+
+  /* Layout — single column */
+  .body{grid-template-columns:1fr;}
+
+  /* Main */
+  .main{padding:12px;border-right:none;border-bottom:1px solid var(--border);}
+  .threat{padding:10px 12px;}
+  .threat-desc{display:none;}
+  .nc-head{font-size:13px;}
+  .nc-body{font-size:11px;}
+
+  /* Side — horizontal scroll for market cards on mobile */
+  .side{padding:12px;order:0;}
+  .mkt-grid{grid-template-columns:repeat(3,minmax(90px,1fr));overflow-x:auto;gap:5px;}
+  .mkt-card{padding:8px 10px;}
+  .mkt-sym{font-size:12px;}
+  .mkt-price{font-size:12px;}
+
+  /* Make feed go below market data on mobile */
+  .body{display:flex;flex-direction:column;}
+  .side{order:-1;}
+  .main{order:0;}
+
+  /* Modals full screen on mobile */
+  .modal-bg{padding:0;align-items:flex-end;}
+  .umodal{width:100%;border-radius:0;max-height:85vh;}
+
+  /* Toast */
+  .toast{left:12px;right:12px;bottom:12px;max-width:none;transform:translateY(120%);}
+  .toast.show{transform:translateY(0);}
+
+  /* News cards */
+  .ncard{padding:12px 14px;}
+  .nc-ai{padding:8px 10px;}
+
+  /* Pro briefing */
+  .briefing-box{padding:10px 12px;}
+}
+
+@media(max-width:480px){
+  .mkt-grid{grid-template-columns:repeat(2,1fr);}
+  .threat-val{font-size:12px;}
+}
+
+/* ── LINE CHART ── */
+.chart-container {
+  display:none;
+  background:var(--bg);
+  border:1px solid var(--border);
+  border-top:none;
+  padding:12px;
+  position:relative;
+}
+.chart-container.open { display:block; }
+.chart-header {
+  display:flex; align-items:center; justify-content:space-between;
+  margin-bottom:8px;
+}
+.chart-sym {
+  font-family:var(--sans); font-weight:800; font-size:13px; letter-spacing:1px;
+}
+.chart-meta {
+  font-family:var(--mono); font-size:8px; color:var(--muted);
+  display:flex; gap:12px; align-items:center;
+}
+.chart-ohlc {
+  font-family:var(--mono); font-size:8px;
+  display:flex; gap:10px; margin-bottom:6px; flex-wrap:wrap;
+}
+.chart-ohlc span { color:var(--muted); }
+.chart-ohlc span b { color:var(--text); }
+.chart-ohlc .cup { color:var(--green); }
+.chart-ohlc .cdn { color:var(--red); }
+.chart-timeframe {
+  display:flex; gap:4px;
+}
+.tf-btn {
+  font-family:var(--mono); font-size:7px; letter-spacing:1px;
+  padding:2px 7px; background:transparent;
+  border:1px solid var(--border); color:var(--muted);
+  cursor:pointer; text-transform:uppercase; transition:all .15s;
+}
+.tf-btn.active { border-color:var(--accent); color:var(--accent); }
+.tf-btn:hover { border-color:var(--muted); color:var(--text); }
+canvas.chart-canvas {
+  width:100%; display:block; cursor:crosshair;
+}
+.chart-loading {
+  font-family:var(--mono); font-size:9px; color:var(--muted);
+  text-align:center; padding:30px 0;
+}
+.mkt-card.expanded {
+  border-color:rgba(230,57,70,.4);
+  border-bottom:none;
+}
+.mkt-card .expand-hint {
+  font-family:var(--mono); font-size:7px; color:var(--muted);
+  margin-top:4px; letter-spacing:1px; opacity:.6;
+}
+
+.chart-footer{font-family:var(--mono);font-size:8px;color:var(--muted);padding:4px 0 0;letter-spacing:1px;text-align:right;}
+.seed-dots::after{content:'...';animation:blink 1s infinite;}
+
+/* ── STRIPE CHECKOUT ── */
+.stripe-modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:300;align-items:center;justify-content:center;padding:20px;}
+.stripe-modal-bg.open{display:flex;}
+.stripe-modal{background:#0f0f1a;border:1px solid #2a2a3e;border-top:3px solid #635bff;width:440px;max-width:100%;max-height:90vh;overflow-y:auto;}
+.stripe-hdr{padding:24px 28px 20px;border-bottom:1px solid #1a1a2e;}
+.stripe-title{font-family:var(--sans);font-weight:800;font-size:20px;margin-bottom:4px;}
+.stripe-sub{font-size:12px;color:var(--muted);font-weight:300;}
+.stripe-body{padding:24px 28px;}
+.stripe-plan{background:#16161f;border:1px solid #2a2a3e;padding:14px 16px;margin-bottom:16px;}
+.stripe-plan-row{display:flex;align-items:center;justify-content:space-between;}
+.stripe-plan-name{font-family:var(--sans);font-weight:700;font-size:14px;}
+.stripe-plan-price{font-family:var(--mono);font-size:20px;font-weight:700;color:#635bff;}
+.stripe-plan-note{font-family:var(--mono);font-size:8px;color:var(--muted);letter-spacing:1px;margin-top:4px;}
+.stripe-divider{height:1px;background:#1a1a2e;margin:16px 0;}
+.stripe-field-label{font-family:var(--mono);font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:6px;}
+.stripe-input{width:100%;background:#0a0a0f;border:1px solid #2a2a3e;color:var(--text);font-family:var(--mono);font-size:13px;padding:10px 12px;outline:none;margin-bottom:12px;transition:border-color .15s;}
+.stripe-input:focus{border-color:#635bff;}
+.stripe-input::placeholder{color:#3a3a5a;}
+.stripe-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.stripe-secure{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:8px;color:var(--muted);letter-spacing:1px;margin-bottom:14px;}
+.stripe-lock{font-size:11px;}
+.stripe-pay-btn{width:100%;background:#635bff;color:white;border:none;font-family:var(--sans);font-weight:700;font-size:14px;letter-spacing:.5px;padding:14px;cursor:pointer;transition:all .2s;position:relative;overflow:hidden;}
+.stripe-pay-btn:hover{background:#7b74ff;}
+.stripe-pay-btn:disabled{opacity:.6;cursor:not-allowed;}
+.stripe-pay-btn .btn-spinner{display:none;width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:white;border-radius:50%;animation:spin .7s linear infinite;margin:0 auto;}
+.stripe-pay-btn.loading .btn-text{display:none;}
+.stripe-pay-btn.loading .btn-spinner{display:block;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.stripe-terms{font-family:var(--mono);font-size:8px;color:var(--muted);text-align:center;margin-top:10px;line-height:1.6;}
+.stripe-terms a{color:#635bff;text-decoration:none;}
+.stripe-success{display:none;text-align:center;padding:32px 28px;}
+.stripe-success-icon{font-size:40px;margin-bottom:12px;}
+.stripe-success-title{font-family:var(--sans);font-weight:800;font-size:20px;margin-bottom:8px;}
+.stripe-success-sub{font-size:13px;color:var(--muted);font-weight:300;line-height:1.6;margin-bottom:20px;}
+.stripe-success-btn{background:#2ec4b6;color:white;border:none;font-family:var(--sans);font-weight:700;font-size:13px;padding:12px 28px;cursor:pointer;letter-spacing:.5px;}
+
+/* ── FOOTER ── */
+.site-footer{background:#070710;border-top:1px solid #1a1a2e;padding:48px 40px 32px;position:relative;z-index:1;}
+.footer-grid{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:32px;margin-bottom:40px;}
+.footer-brand .footer-logo{font-family:var(--sans);font-weight:800;font-size:18px;letter-spacing:3px;margin-bottom:10px;}
+.footer-brand .footer-logo span{color:var(--accent);}
+.footer-brand p{font-size:12px;color:var(--muted);font-weight:300;line-height:1.7;max-width:240px;}
+.footer-col-title{font-family:var(--mono);font-size:9px;letter-spacing:3px;text-transform:uppercase;color:var(--muted);margin-bottom:14px;}
+.footer-links{list-style:none;display:flex;flex-direction:column;gap:8px;}
+.footer-links a{font-size:12px;color:#6a6a8a;text-decoration:none;transition:color .15s;}
+.footer-links a:hover{color:var(--text);}
+.footer-bottom{border-top:1px solid #1a1a2e;padding-top:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;}
+.footer-copy{font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:1px;}
+.footer-badges{display:flex;gap:10px;align-items:center;}
+.footer-badge{font-family:var(--mono);font-size:8px;letter-spacing:1px;padding:3px 9px;border:1px solid #2a2a3e;color:var(--muted);text-transform:uppercase;}
+.footer-disclaimer{font-family:var(--mono);font-size:8px;color:#3a3a5a;line-height:1.7;margin-top:16px;padding-top:16px;border-top:1px solid #111125;letter-spacing:.3px;}
+
+@media(max-width:768px){
+  .footer-grid{grid-template-columns:1fr 1fr;gap:24px;}
+  .footer-brand{grid-column:1/-1;}
+  .site-footer{padding:32px 20px 24px;}
+  .footer-bottom{flex-direction:column;align-items:flex-start;}
+}
+@media(max-width:480px){
+  .footer-grid{grid-template-columns:1fr;}
+}
+
+</style>
+</head>
+<body>
+
+<!-- UPGRADE MODAL -->
+<div class="modal-bg" id="upgradeModal">
+  <div class="umodal">
+    <div class="um-hdr">
+      <div class="um-title">Upgrade to CONFLICTSURGE Pro</div>
+      <div class="um-sub">Unlock everything. Cancel anytime.</div>
+    </div>
+    <div class="um-body">
+      <div class="um-feats">
+        <div class="um-feat"><div class="um-fi">&#128200;</div><div><div class="um-ft">Custom Watchlist</div><div class="um-fd">Add any ticker — energy, defense, shipping, tech. Live prices alongside conflict news.</div></div></div>
+        <div class="um-feat"><div class="um-fi">&#9670;</div><div><div class="um-ft">Live Claude AI Analysis</div><div class="um-fd">Real-time Claude analysis on every story. Market impact, % estimates, reversal risks.</div></div></div>
+        <div class="um-feat"><div class="um-fi">&#128225;</div><div><div class="um-ft">Email &amp; SMS Alerts</div><div class="um-fd">Notified within 90 seconds of high-impact breaking stories.</div></div></div>
+        <div class="um-feat"><div class="um-fi">&#128196;</div><div><div class="um-ft">Daily PDF Report</div><div class="um-fd">Morning briefing with full AI analysis and sector moves.</div></div></div>
+      </div>
+      <div class="um-price-row">
+        <div class="um-price">$9<span style="font-size:14px;font-weight:400">/mo</span></div>
+        <div class="um-pnote">7-DAY FREE TRIAL<br>CANCEL ANYTIME</div>
+      </div>
+      <button class="um-cta" onclick="activatePro()">Start 7-Day Free Trial &#8594;</button>
+      <span class="um-skip" onclick="closeModal()">No thanks, keep free access</span>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"><div class="toast-title" id="toastTitle"></div><div id="toastBody"></div></div>
+
+<!-- HEADER -->
+<header class="hdr">
+  <div class="logo">CONFLICT<span>SURGE</span></div>
+  <div class="live-dot"></div>
+  <div class="tier-pill free" id="tierPill">FREE</div>
+  <div class="ticker-wrap"><div class="ticker-inner" id="tickerInner"></div></div>
+  <div class="hdr-right">
+    <div class="hdr-time" id="clock"></div>
+    <button class="hdr-btn upgrade" id="upgradeBtn" onclick="openModal()">&#9889; Pro — $9/mo</button>
+  </div>
+</header>
+
+<!-- STATUS BAR -->
+<div class="status-bar">
+  <div class="status-item">THREAT <span class="val" id="statusThreatVal" style="color:var(--muted)">—</span></div>
+  <span class="status-sep">|</span>
+  <div class="status-item">USO <span class="val up" id="wtiVal">—</span></div>
+  <span class="status-sep">|</span>
+  <div class="status-item">GLD <span class="val up" id="goldVal">—</span></div>
+  <span class="status-sep">|</span>
+  <div class="status-item">REFRESH <span class="val" id="lastRefresh">—</span></div>
+  <div class="api-status"><div class="api-dot loading" id="apiDot"></div><span id="apiStatus">CONNECTING</span></div>
+</div>
+
+<!-- BODY -->
+<div class="body">
+  <!-- MAIN FEED -->
+  <div class="main">
+    <div class="threat">
+      <div><div class="threat-lbl">Conflict Level</div><div class="threat-val" style="color:var(--muted)">LOADING</div></div>
+      <div class="threat-bar"><div class="threat-fill" style="width:5%;transition:width 1.2s ease,background 1.2s ease"></div></div>
+      <div class="threat-desc">Calculating threat level from live feed...</div>
+    </div>
+    <div class="sec-hdr">
+      <div class="sec-title">Intelligence Feed</div>
+      <div class="sec-note" id="feedNote"></div>
+    </div>
+    <div class="news-stack" id="newsFeed"><div style="padding:20px;font-family:var(--mono);font-size:10px;color:var(--muted);text-align:center">Loading live stories...</div></div>
+  </div>
+
+  <!-- SIDEBAR -->
+  <div class="side">
+    <div class="sec-hdr" style="margin-bottom:10px">
+      <div class="sec-title">Live Market Data</div>
+      <div class="sec-note" style="color:var(--green);font-size:8px">&#9679; FINNHUB LIVE</div>
+    </div>
+    <div class="mkt-grid" id="mktGrid"><div class="mkt-loading">Fetching prices...</div></div>
+
+    <div class="sec-hdr" style="margin-bottom:10px">
+      <div class="sec-title">Keyword Alerts</div>
+    </div>
+    <div class="alert-box">
+      <div style="font-size:11px;color:var(--muted);font-weight:300;line-height:1.5" id="alertNote">Triggers when keywords appear in the feed.</div>
+      <div class="alert-row">
+        <input class="alert-inp" id="alertInp" placeholder="e.g. Hormuz, strike..." />
+        <button class="alert-add" onclick="addAlert()">+</button>
+      </div>
+      <div class="alert-tags" id="alertTags"></div>
+    </div>
+
+    <div id="proSections"></div>
+  </div>
+</div>
+
+<script>
+// ── CONFIG ───────────────────────────────────────────────────────────────────
+var FINNHUB_KEY  = 'd6i4n6hr01ql9cieuh7gd6i4n6hr01ql9cieuh80';
+var NEWS_API_KEY = 'jnldliGChcdznxS0VruhZv1ZRp98CpYu9404nYMq'; // TheNewsAPI (backup)
+var MEDIASTACK_KEY = '60dabebe2db63a5428e2bbde383c4788';
+var CLAUDE_URL   = 'https://dry-bar-4480.adivstoler.workers.dev/';
+var REFRESH_MS   = 30000;
+var NEWS_REFRESH = 5 * 60 * 1000;
+
+// ── SYMBOL CATALOG ────────────────────────────────────────────────────────────
+var SYMBOL_CATALOG = [
+  {sym:'XLE', name:'Energy ETF',       cat:'Energy',    color:'#e63946'},
+  {sym:'USO', name:'Oil Fund',          cat:'Energy',    color:'#e63946'},
+  {sym:'XOM', name:'ExxonMobil',        cat:'Energy',    color:'#e67e22'},
+  {sym:'CVX', name:'Chevron',           cat:'Energy',    color:'#e67e22'},
+  {sym:'COP', name:'ConocoPhillips',    cat:'Energy',    color:'#e67e22'},
+  {sym:'OXY', name:'Occidental',        cat:'Energy',    color:'#e67e22'},
+  {sym:'LMT', name:'Lockheed Martin',   cat:'Defense',   color:'#4dabf7'},
+  {sym:'RTX', name:'Raytheon',          cat:'Defense',   color:'#4dabf7'},
+  {sym:'NOC', name:'Northrop Grumman',  cat:'Defense',   color:'#4dabf7'},
+  {sym:'GD',  name:'General Dynamics',  cat:'Defense',   color:'#4dabf7'},
+  {sym:'LHX', name:'L3Harris',          cat:'Defense',   color:'#4dabf7'},
+  {sym:'GLD', name:'Gold ETF',          cat:'Safe Haven',color:'#f4a261'},
+  {sym:'SLV', name:'Silver ETF',        cat:'Safe Haven',color:'#aaaaaa'},
+  {sym:'TLT', name:'20yr Treasury',     cat:'Safe Haven',color:'#f4a261'},
+  {sym:'UUP', name:'Dollar Bull ETF',   cat:'Safe Haven',color:'#f4a261'},
+  {sym:'DXY', name:'USD Index',         cat:'Macro',     color:'#5a5a7a'},
+  {sym:'SPY', name:'S&P 500 ETF',       cat:'Macro',     color:'#9b8fef'},
+  {sym:'QQQ', name:'Nasdaq ETF',        cat:'Macro',     color:'#9b8fef'},
+  {sym:'ZIM', name:'ZIM Shipping',      cat:'Shipping',  color:'#2ec4b6'},
+  {sym:'STNG',name:'Scorpio Tankers',   cat:'Shipping',  color:'#2ec4b6'},
+];
+var SYMBOL_NAMES = {}, SYMBOL_COLORS = {};
+SYMBOL_CATALOG.forEach(function(s){ SYMBOL_NAMES[s.sym]=s.name; SYMBOL_COLORS[s.sym]=s.color; });
+var DEFAULT_SYMBOLS = ['XLE','USO','LMT','GLD','RTX','DXY'];
+var SYMBOLS = DEFAULT_SYMBOLS.slice();
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+var tier = 'free';
+var alerts = ['missile strike','oil embargo','sanctions'];
+var marketData = {};
+var NEWS = [];
+
+// ── CLOCK ─────────────────────────────────────────────────────────────────────
+function updateClock(){
+  var el = document.getElementById('clock');
+  if(el) el.textContent = new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'});
+}
+setInterval(updateClock,1000); updateClock();
+
+// ── TICKER ────────────────────────────────────────────────────────────────────
+function buildTicker(){
+  var items = [];
+  SYMBOLS.forEach(function(sym){
+    var d = marketData[sym];
+    if(!d||!d.price) return;
+    var up = d.changePct >= 0;
+    items.push('<span class="tick"><span class="sym">'+sym+'</span><span>$'+d.price.toFixed(2)+'</span><span class="'+(up?'up':'dn')+'">'+(up?'+':'')+d.changePct.toFixed(2)+'%</span></span>');
+  });
+  if(!items.length) SYMBOLS.forEach(function(s){ items.push('<span class="tick"><span class="sym">'+s+'</span><span>—</span></span>'); });
+  var html = items.join('');
+  document.getElementById('tickerInner').innerHTML = html+html;
+}
+
+// ── MARKET CARDS ──────────────────────────────────────────────────────────────
+function buildMarketCards(){
+  var grid = document.getElementById('mktGrid');
+  if(!Object.keys(marketData).length){ grid.innerHTML='<div class="mkt-loading">Fetching live prices...</div>'; return; }
+  var html = '';
+  SYMBOLS.forEach(function(sym){
+    var d = marketData[sym];
+    var clickable = tier==='pro' ? ' data-chart="'+sym+'" style="cursor:pointer"' : '';
+    if(!d||!d.price){
+      html += '<div class="mkt-card" id="mkt-card-'+sym+'"'+clickable+'><div class="mkt-sym">'+sym+'</div><div class="mkt-name">'+(SYMBOL_NAMES[sym]||'')+'</div><div class="mkt-price" style="color:var(--muted)">—</div></div><div class="chart-container" id="chart-'+sym+'"></div>';
+      return;
+    }
+    var up = d.changePct >= 0;
+    var hist = d.history.length>1 ? d.history : [d.price,d.price];
+    var maxH=Math.max.apply(null,hist), minH=Math.min.apply(null,hist), range=maxH-minH||1;
+    var sparks = hist.map(function(v){
+      var h=Math.max(2,Math.round(((v-minH)/range)*16)+2);
+      return '<div class="spark-b" style="height:'+h+'px;background:'+(SYMBOL_COLORS[sym]||'#666')+';opacity:.65"></div>';
+    }).join('');
+    html += '<div class="mkt-card" id="mkt-card-'+sym+'"'+clickable+'>' +
+      '<div class="mkt-sym">'+sym+'</div>' +
+      '<div class="mkt-name">'+(SYMBOL_NAMES[sym]||'')+'</div>' +
+      '<div class="mkt-price">$'+d.price.toFixed(2)+'</div>' +
+      '<div class="mkt-chg '+(up?'up':'dn')+'">'+(up?'&#9650;':'&#9660;')+' '+Math.abs(d.changePct||0).toFixed(2)+'%</div>' +
+      '<div class="mkt-spark">'+sparks+'</div>' +
+      (tier==='pro' ? '<div class="expand-hint">&#9650; tap for chart</div>' : '') +
+    '</div>' +
+    '<div class="chart-container" id="chart-'+sym+'" style="grid-column:1/-1"></div>';
+  });
+  grid.innerHTML = html;
+}
+
+// ── DELEGATED CLICK HANDLER FOR MARKET GRID ───────────────────────────────────
+document.addEventListener('click', function(e){
+  var card = e.target.closest('[data-chart]');
+  if(card){ toggleChart(card.getAttribute('data-chart')); return; }
+  var tfBtn = e.target.closest('[data-tf]');
+  if(tfBtn){ switchTF(tfBtn.getAttribute('data-sym'), tfBtn.getAttribute('data-tf')); return; }
+  var closeBtn = e.target.closest('[data-close-chart]');
+  if(closeBtn){ closeChart(); return; }
+  var removeW = e.target.closest('[data-remove-watch]');
+  if(removeW){ removeFromWatchlist(removeW.getAttribute('data-remove-watch')); return; }
+  var quickA = e.target.closest('[data-quick-add]');
+  if(quickA){ quickAdd(quickA.getAttribute('data-quick-add')); return; }
+  var aiBtn = e.target.closest('[data-ai-idx]');
+  if(aiBtn){ runClaudeAnalysis(parseInt(aiBtn.getAttribute('data-ai-idx'))); return; }
+  var briefBtn = e.target.closest('[data-briefing]');
+  if(briefBtn){ runAnalyzeAll(); return; }
+});
+
+// ── FINNHUB ───────────────────────────────────────────────────────────────────
+async function fetchQuote(sym){
+  var res = await fetch('https://finnhub.io/api/v1/quote?symbol='+sym+'&token='+FINNHUB_KEY);
+  if(!res.ok) throw new Error(sym+': '+res.status);
+  var d = await res.json();
+  return {price:d.c, prevClose:d.pc, change:d.d, changePct:d.dp};
+}
+
+async function fetchAllQuotes(){
+  setApiStatus('loading','FETCHING');
+  var count=0;
+  await Promise.allSettled(SYMBOLS.map(async function(sym){
+    try{
+      var q = await fetchQuote(sym);
+      if(!marketData[sym]) marketData[sym]={history:[],timestamps:[]};
+      Object.assign(marketData[sym],q);
+      // Store timestamped price samples — this IS the chart data
+      var now = Date.now();
+      marketData[sym].history.push(q.price);
+      marketData[sym].timestamps.push(now);
+      // Keep up to 480 samples (~4hr at 30s intervals)
+      if(marketData[sym].history.length > 480){
+        marketData[sym].history.shift();
+        marketData[sym].timestamps.shift();
+      }
+      count++;
+    }catch(e){ console.warn('Quote failed:',sym); }
+  }));
+  if(count>0){
+    setApiStatus('live','LIVE');
+    var el=document.getElementById('lastRefresh');
+    if(el) el.textContent=new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    buildMarketCards(); buildTicker(); updateStatusBar();
+    document.querySelectorAll('.mkt-card').forEach(function(c){ c.classList.add('updating'); setTimeout(function(){ c.classList.remove('updating'); },500); });
+  } else { setApiStatus('err','ERROR'); }
+}
+
+function setApiStatus(state,label){
+  var dot=document.getElementById('apiDot'), txt=document.getElementById('apiStatus');
+  if(dot) dot.className='api-dot '+state;
+  if(txt) txt.textContent=label;
+}
+
+function updateStatusBar(){
+  var uso=marketData['USO'], gld=marketData['GLD'];
+  if(uso){ var e=document.getElementById('wtiVal'); if(e){ e.textContent='$'+uso.price.toFixed(2)+' ('+(uso.changePct>=0?'+':'')+uso.changePct.toFixed(2)+'%)'; e.className='val '+(uso.changePct>=0?'up':'dn'); } }
+  if(gld){ var e2=document.getElementById('goldVal'); if(e2){ e2.textContent='$'+gld.price.toFixed(2)+' ('+(gld.changePct>=0?'+':'')+gld.changePct.toFixed(2)+'%)'; e2.className='val '+(gld.changePct>=0?'up':'dn'); } }
+}
+
+// ── SELF-BUILT LINE CHART ────────────────────────────────────────────────────
+// We collect our own price samples every 30s from Finnhub free API.
+// On first open we do a rapid 10-sample burst to seed the chart immediately.
+
+var openChartSym  = null;
+var chartAnimId   = null;
+var seedingSyms   = {};  // sym -> true while seeding
+
+// Called when a card is clicked (Pro only)
+function toggleChart(sym){
+  if(openChartSym === sym){ closeChart(); return; }
+  if(openChartSym) closeChart();
+  openChartSym = sym;
+  var card = document.getElementById('mkt-card-'+sym);
+  var box  = document.getElementById('chart-'+sym);
+  if(!card||!box) return;
+  card.classList.add('expanded');
+  box.classList.add('open');
+  renderLineChart(sym);
+  // If we have fewer than 5 samples, seed rapidly
+  var hist = marketData[sym] && marketData[sym].history;
+  if(!hist || hist.length < 5) seedChart(sym);
+}
+
+function closeChart(){
+  if(!openChartSym) return;
+  cancelAnimationFrame(chartAnimId);
+  var card = document.getElementById('mkt-card-'+openChartSym);
+  var box  = document.getElementById('chart-'+openChartSym);
+  if(card) card.classList.remove('expanded');
+  if(box){ box.classList.remove('open'); box.innerHTML=''; }
+  openChartSym = null;
+}
+
+// Rapid seed: poll 10 times with 3s gaps to build initial data
+async function seedChart(sym){
+  if(seedingSyms[sym]) return;
+  seedingSyms[sym] = true;
+  var box = document.getElementById('chart-'+sym);
+  if(box) { box.innerHTML='<div class="chart-loading">&#9670; Building chart data<span class="seed-dots"></span></div>'; }
+  for(var i=0; i<10; i++){
+    if(openChartSym !== sym) break; // user closed
+    try{
+      var q = await fetchQuote(sym);
+      if(!marketData[sym]) marketData[sym]={history:[],timestamps:[]};
+      marketData[sym].price     = q.price;
+      marketData[sym].changePct = q.changePct;
+      marketData[sym].history.push(q.price);
+      marketData[sym].timestamps.push(Date.now());
+      renderLineChart(sym);
+    }catch(e){ console.warn('seed fail',sym,e); }
+    if(i < 9) await new Promise(function(r){setTimeout(r,3000);});
+  }
+  seedingSyms[sym] = false;
+}
+
+// Main render function — draws the line chart on a canvas
+function renderLineChart(sym){
+  var box = document.getElementById('chart-'+sym);
+  if(!box || !box.classList.contains('open')) return;
+
+  var d    = marketData[sym] || {};
+  var hist = d.history || [];
+  var ts   = d.timestamps || [];
+  var up   = (d.changePct||0) >= 0;
+  var col  = up ? '#2ec4b6' : '#e63946';
+  var pct  = d.changePct ? ((d.changePct>=0?'+':'')+d.changePct.toFixed(2)+'%') : '—';
+
+  // Build header HTML (only rebuild if not already there)
+  if(!document.getElementById('canvas-'+sym)){
+    box.innerHTML =
+      '<div class="chart-header">' +
+        '<div class="chart-sym">'+sym+' <span style="font-size:10px;font-family:var(--mono);color:'+col+'">'+pct+'</span>' +
+        (d.price ? ' <span style="font-family:var(--mono);font-size:11px;color:var(--text)">$'+d.price.toFixed(2)+'</span>' : '') +
+        '</div>' +
+        '<div style="display:flex;align-items:center;gap:8px">' +
+          '<span class="chart-meta" id="chart-meta-'+sym+'">'+hist.length+' samples</span>' +
+          '<button data-close-chart="1" style="font-family:var(--mono);font-size:11px;background:transparent;border:none;color:var(--muted);cursor:pointer;padding:0 4px">&#10005;</button>' +
+        '</div>' +
+      '</div>' +
+      '<canvas class="chart-canvas" id="canvas-'+sym+'"></canvas>' +
+      '<div class="chart-footer" id="chart-footer-'+sym+'"></div>';
+  } else {
+    // Just update header values without full rebuild
+    var metaEl = document.getElementById('chart-meta-'+sym);
+    if(metaEl) metaEl.textContent = hist.length+' samples · updates every 30s';
+  }
+
+  if(hist.length < 2){
+    var canvas = document.getElementById('canvas-'+sym);
+    if(canvas){ drawWaitingState(canvas, sym); }
+    return;
+  }
+
+  drawLine(sym, hist, ts, col);
+}
+
+function drawWaitingState(canvas, sym){
+  var DPR = window.devicePixelRatio||1;
+  var W   = canvas.parentElement.clientWidth - 24;
+  var H   = 140;
+  canvas.width=W*DPR; canvas.height=H*DPR;
+  canvas.style.width=W+'px'; canvas.style.height=H+'px';
+  var ctx=canvas.getContext('2d');
+  ctx.scale(DPR,DPR);
+  ctx.fillStyle='#0a0a0f'; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#2a2a3a';
+  // Draw dashed baseline
+  ctx.strokeStyle='#1f1f2e'; ctx.lineWidth=1; ctx.setLineDash([4,4]);
+  ctx.beginPath(); ctx.moveTo(20,H/2); ctx.lineTo(W-20,H/2); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle='#5a5a7a'; ctx.font='10px monospace'; ctx.textAlign='center';
+  ctx.fillText('Collecting price data... '+(marketData[sym]&&marketData[sym].history?marketData[sym].history.length:0)+' / 10 samples', W/2, H/2+4);
+}
+
+function drawLine(sym, hist, ts, col){
+  var canvas = document.getElementById('canvas-'+sym);
+  if(!canvas) return;
+
+  var DPR = window.devicePixelRatio||1;
+  var W   = Math.max(100, canvas.parentElement.clientWidth - 24);
+  var H   = 140;
+  canvas.width=W*DPR; canvas.height=H*DPR;
+  canvas.style.width=W+'px'; canvas.style.height=H+'px';
+
+  var ctx = canvas.getContext('2d');
+  ctx.scale(DPR, DPR);
+
+  var PAD = {top:10, bottom:22, left:4, right:52};
+  var cW  = W - PAD.left - PAD.right;
+  var cH  = H - PAD.top  - PAD.bottom;
+  var n   = hist.length;
+
+  var lo  = Math.min.apply(null, hist);
+  var hi  = Math.max.apply(null, hist);
+  // Add 10% padding to price range so line doesn't touch edges
+  var pad = (hi - lo) * 0.15 || hist[0] * 0.001;
+  lo -= pad; hi += pad;
+  var range = hi - lo;
+
+  function px(p){ return PAD.top + cH - ((p - lo) / range) * cH; }
+  function fx(i){ return PAD.left + (i / (n-1)) * cW; }
+
+  // Background
+  ctx.fillStyle = '#0a0a0f';
+  ctx.fillRect(0, 0, W, H);
+
+  // Price grid — 4 horizontal lines
+  var priceStep = range / 4;
+  for(var g=0; g<=4; g++){
+    var gy   = PAD.top + (cH/4)*g;
+    var gp   = hi - priceStep*g;
+    ctx.strokeStyle = '#1a1a2e';
+    ctx.lineWidth   = 0.5;
+    ctx.setLineDash([3,4]);
+    ctx.beginPath(); ctx.moveTo(PAD.left, gy); ctx.lineTo(W-PAD.right, gy); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle   = '#4a4a6a';
+    ctx.font        = '8px monospace';
+    ctx.textAlign   = 'right';
+    ctx.fillText('$'+gp.toFixed(2), W-2, gy+3);
+  }
+
+  // Gradient fill under line
+  var grad = ctx.createLinearGradient(0, PAD.top, 0, H-PAD.bottom);
+  grad.addColorStop(0, col.replace(')',',0.18)').replace('rgb','rgba').replace('#2ec4b6','rgba(46,196,182,0.18)').replace('#e63946','rgba(230,57,70,0.18)'));
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  // Simple approach for gradient:
+  var r = col==='#2ec4b6'?'46,196,182':'230,57,70';
+  var grad2 = ctx.createLinearGradient(0,PAD.top,0,H-PAD.bottom);
+  grad2.addColorStop(0,'rgba('+r+',0.2)');
+  grad2.addColorStop(1,'rgba('+r+',0)');
+
+  ctx.beginPath();
+  ctx.moveTo(fx(0), px(hist[0]));
+  for(var i=1; i<n; i++) ctx.lineTo(fx(i), px(hist[i]));
+  ctx.lineTo(fx(n-1), H-PAD.bottom);
+  ctx.lineTo(fx(0),   H-PAD.bottom);
+  ctx.closePath();
+  ctx.fillStyle = grad2;
+  ctx.fill();
+
+  // Main line
+  ctx.beginPath();
+  ctx.moveTo(fx(0), px(hist[0]));
+  for(var i=1; i<n; i++){
+    // Smooth with bezier
+    var x0=fx(i-1), y0=px(hist[i-1]);
+    var x1=fx(i),   y1=px(hist[i]);
+    var cpx = (x0+x1)/2;
+    ctx.bezierCurveTo(cpx,y0, cpx,y1, x1,y1);
+  }
+  ctx.strokeStyle = col;
+  ctx.lineWidth   = 1.5;
+  ctx.lineJoin    = 'round';
+  ctx.stroke();
+
+  // Current price dot (last point)
+  var lastX = fx(n-1), lastY = px(hist[n-1]);
+  ctx.beginPath();
+  ctx.arc(lastX, lastY, 3, 0, Math.PI*2);
+  ctx.fillStyle = col;
+  ctx.fill();
+  // Pulse ring
+  ctx.beginPath();
+  ctx.arc(lastX, lastY, 5.5, 0, Math.PI*2);
+  ctx.strokeStyle = col;
+  ctx.lineWidth   = 1;
+  ctx.globalAlpha = 0.4;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  // Time axis labels (first, mid, last)
+  if(ts.length === n){
+    ctx.fillStyle  = '#4a4a6a';
+    ctx.font       = '7px monospace';
+    ctx.textAlign  = 'center';
+    [[0,fx(0)],[Math.floor(n/2),fx(Math.floor(n/2))],[n-1,fx(n-1)]].forEach(function(pair){
+      var idx=pair[0], x=pair[1];
+      var d=new Date(ts[idx]);
+      ctx.fillText(d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'}), x, H-4);
+    });
+  }
+
+  // % change from first sample
+  var firstP = hist[0], lastP = hist[n-1];
+  var sessionChg = ((lastP-firstP)/firstP*100).toFixed(2);
+  var footer = document.getElementById('chart-footer-'+sym);
+  if(footer){
+    footer.innerHTML =
+      '<span style="font-family:var(--mono);font-size:8px;color:var(--muted)">Session: </span>' +
+      '<span style="font-family:var(--mono);font-size:8px;color:'+col+'">'+(sessionChg>=0?'+':'')+sessionChg+'%</span>' +
+      '<span style="font-family:var(--mono);font-size:8px;color:var(--muted);margin-left:12px">'+n+' samples · every 30s</span>';
+  }
+
+  // Hover crosshair
+  canvas.onmousemove = function(e){
+    var rect = canvas.getBoundingClientRect();
+    var mx   = (e.clientX-rect.left)*(W/rect.width);
+    var idx  = Math.round(((mx-PAD.left)/cW)*(n-1));
+    idx = Math.max(0, Math.min(n-1, idx));
+    drawLine(sym, hist, ts, col);
+    // Crosshair
+    var cx = fx(idx), cy = px(hist[idx]);
+    ctx.strokeStyle='rgba(255,255,255,.2)'; ctx.lineWidth=1; ctx.setLineDash([3,3]);
+    ctx.beginPath(); ctx.moveTo(cx,PAD.top); ctx.lineTo(cx,H-PAD.bottom); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(PAD.left,cy); ctx.lineTo(W-PAD.right,cy); ctx.stroke();
+    ctx.setLineDash([]);
+    // Dot
+    ctx.beginPath(); ctx.arc(cx,cy,4,0,Math.PI*2);
+    ctx.fillStyle=col; ctx.fill();
+    // Tooltip
+    var tx = cx+10; if(tx>W-110) tx=cx-112;
+    var ty = cy-30; if(ty<PAD.top) ty=cy+8;
+    ctx.fillStyle='#16161f'; ctx.strokeStyle=col; ctx.lineWidth=1;
+    ctx.fillRect(tx,ty,105,36); ctx.strokeRect(tx,ty,105,36);
+    ctx.fillStyle='#e8e8f2'; ctx.font='8px monospace'; ctx.textAlign='left';
+    if(ts[idx]){ var d=new Date(ts[idx]); ctx.fillText(d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),tx+5,ty+12); }
+    ctx.fillStyle=col;
+    ctx.fillText('$'+hist[idx].toFixed(2),tx+5,ty+26);
+    var chg=((hist[idx]-hist[0])/hist[0]*100).toFixed(2);
+    ctx.fillText((chg>=0?'+':'')+chg+'% from open',tx+40,ty+26);
+  };
+
+  canvas.onmouseleave = function(){ drawLine(sym,hist,ts,col); };
+}
+
+// Auto-refresh open chart every 30s to show new data point
+setInterval(function(){
+  if(openChartSym && marketData[openChartSym] && marketData[openChartSym].history.length > 0){
+    renderLineChart(openChartSym);
+  }
+}, 30000);
+
+// ── NEWS ──────────────────────────────────────────────────────────────────────
+function scoreImpact(t){
+  t=t.toLowerCase();
+  var hi=['missile','attack','strike','war','sanction','hormuz','nuclear','explosion','military','bomb','airstrike','ballistic','irgc','escalat','casualt','killed','warship'];
+  var md=['tension','threat','warning','negotiat','diplomat','deal','ceasefire','talks','condemn','retaliat','intercept','embargo','crude'];
+  if(hi.some(function(k){return t.includes(k);})) return 'high';
+  if(md.some(function(k){return t.includes(k);})) return 'medium';
+  return 'low';
+}
+
+function generateAINote(h,desc){
+  var t=(h+' '+desc).toLowerCase();
+  if(t.includes('houthi')||t.includes('red sea')) return 'Red Sea disruption raises freight costs. Watch ZIM, STNG for downside. Oil supply chain impact supports USO, XLE.';
+  if(t.includes('hezbollah')||t.includes('lebanon')) return 'Lebanon escalation adds regional war premium. Defense names (LMT, RTX, NOC) see demand. Oil risk bid supported.';
+  if(t.includes('hamas')||t.includes('gaza')) return 'Gaza conflict drives diplomatic pressure. GLD safe-haven demand persists. Oil impact indirect unless Iran enters directly.';
+  if(t.includes('missile')||t.includes('airstrike')||t.includes('strike')) return 'Military escalation = crude oil risk premium spike. XLE, USO buying pressure. Defense (LMT, RTX, NOC) outperform. GLD, TLT as safe havens.';
+  if(t.includes('sanction')||t.includes('embargo')) return 'Sanctions tighten crude supply — bullish for USO, XLE. DXY strengthens on safe-haven USD demand. Watch OPEC response.';
+  if(t.includes('hormuz')||t.includes('strait')) return 'Hormuz closure risk is the #1 oil price lever (~20% global supply). XLE, USO rally on any credible threat. LNG plays also benefit.';
+  if(t.includes('nuclear')||t.includes('uranium')) return 'Nuclear escalation adds long-term structural premium. Defense contractors (LMT, RTX, NOC) see sustained demand.';
+  if(t.includes('ceasefire')||t.includes('negot')||t.includes('talks')) return 'De-escalation signal — oil pulls back 2-4%, defense softens. Risk-on rotation could lift SPY, QQQ.';
+  if(t.includes('oil')||t.includes('crude')||t.includes('opec')) return 'Direct energy supply story. USO, XLE most sensitive. Saudi spare capacity is the key downside buffer.';
+  return 'Middle East development. Monitor energy (XLE, USO), defense (LMT, RTX), safe havens (GLD, TLT).';
+}
+
+function timeAgo(s){
+  var m=Math.floor((Date.now()-new Date(s))/60000);
+  if(m<1) return 'just now';
+  if(m<60) return m+'m ago';
+  var h=Math.floor(m/60);
+  if(h<24) return h+'h '+( m%60)+'m ago';
+  return Math.floor(h/24)+'d ago';
+}
+
+async function fetchNews(){
+  var el=document.getElementById('feedNote'); if(el) el.textContent='Fetching live stories...';
+  try{
+    var all=[];
+    // Using MediaStack free API — no daily limit, CORS-friendly
+    var queries=[
+      'Iran AND (war OR missile OR sanctions OR nuclear OR military)',
+      'Israel AND (Gaza OR Hezbollah OR Hamas OR Lebanon OR Iran)',
+      'Houthi OR "Red Sea" OR "Strait of Hormuz" OR "Middle East conflict"',
+    ];
+    for(var qi=0;qi<queries.length;qi++){
+      var params=new URLSearchParams({
+        access_key: MEDIASTACK_KEY,
+        keywords: queries[qi],
+        languages: 'en',
+        limit: '10',
+        sort: 'published_desc',
+      });
+      var res=await fetch('http://api.mediastack.com/v1/news?'+params);
+      if(res.ok){
+        var data=await res.json();
+        if(data.data) all=all.concat(data.data);
+      } else {
+        console.warn('MediaStack query failed:', res.status, queries[qi]);
+      }
+    }
+
+    // Fallback: if MediaStack fails, use hardcoded recent stories
+    if(!all.length){
+      console.warn('All news APIs exhausted — showing cached stories');
+      buildFeedFallback(); return;
+    }
+
+    var seen=new Set();
+    var deduped=all.filter(function(a){
+      if(!a.title) return false;
+      var k=a.title.slice(0,60).toLowerCase();
+      if(seen.has(k)) return false; seen.add(k); return true;
+    });
+    deduped.sort(function(a,b){ return new Date(b.published_at||b.published)-new Date(a.published_at||a.published); });
+    NEWS=deduped.map(function(a,i){
+      var host='Unknown'; try{ host=new URL(a.url).hostname.replace('www.',''); }catch(e){}
+      var pub = a.published_at || a.published || new Date().toISOString();
+      // MediaStack source can be object or string
+      var src = a.source ? (typeof a.source==='object' ? a.source.name||host : a.source) : host;
+      var body = a.description || a.snippet || a.title;
+      return {id:i,headline:a.title,source:src,time:timeAgo(pub),impact:scoreImpact(a.title+' '+body),body:body,url:a.url||'',ai:generateAINote(a.title,body),proOnly:i>=3};
+    });
+    buildFeed();
+    updateThreatDisplay();
+    toast('&#128225; FEED UPDATED',NEWS.length+' live stories loaded');
+  }catch(err){
+    console.error('News fetch:',err);
+    if(el) el.textContent='Feed error — showing cached stories';
+    buildFeedFallback();
+  }
+}
+
+function buildFeedFallback(){
+  // Show a clear message with instructions rather than fake data
+  var feed=document.getElementById('newsFeed');
+  var el=document.getElementById('feedNote');
+  if(el) el.textContent='News API limit reached';
+  feed.innerHTML=
+    '<div style="background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--gold);padding:20px 22px;">' +
+      '<div style="font-family:var(--sans);font-weight:700;font-size:14px;margin-bottom:8px;">&#9888; News Feed Limit Reached</div>' +
+      '<div style="font-size:12px;color:var(--muted);line-height:1.7;font-weight:300;">' +
+        'Your TheNewsAPI free plan has hit its daily request limit (402). To restore live news:<br><br>' +
+        '&#8226; <strong style="color:var(--text)">Option 1:</strong> Wait until tomorrow (limit resets daily)<br>' +
+        '&#8226; <strong style="color:var(--text)">Option 2:</strong> Upgrade TheNewsAPI plan at thenewsapi.com<br>' +
+        '&#8226; <strong style="color:var(--text)">Option 3:</strong> Switch to MediaStack — paste your key below' +
+      '</div>' +
+      '<div style="margin-top:14px;display:flex;gap:8px;">' +
+        '<input id="msKeyInp" class="alert-inp" style="flex:1" placeholder="MediaStack API key from mediastack.com (free)" />' +
+        '<button class="alert-add" onclick="saveMediaStackKey()">Save</button>' +
+      '</div>' +
+    '</div>';
+}
+
+function saveMediaStackKey(){
+  var inp=document.getElementById('msKeyInp'); if(!inp) return;
+  var key=inp.value.trim();
+  if(!key){ toast('MISSING KEY','Paste your MediaStack API key first'); return; }
+  MEDIASTACK_KEY=key;
+  toast('KEY SAVED','Retrying news fetch...');
+  fetchNews();
+}
+
+
+// ── DYNAMIC THREAT LEVEL ──────────────────────────────────────────────────────
+function calcThreatLevel(){
+  if(!NEWS.length) return {level:'UNKNOWN', score:0, pct:10, color:'#5a5a7a'};
+
+  // Score each story — recency weighted
+  var now = Date.now();
+  var totalScore = 0;
+  var maxPossible = 0;
+
+  NEWS.slice(0,12).forEach(function(n, i){
+    // Recency weight: stories decay over time
+    // We don't have exact timestamps so use position as proxy (newer = lower index)
+    var recencyWeight = 1 - (i * 0.06); // index 0 = 1.0, index 10 = 0.4
+    var impactScore = n.impact==='high' ? 3 : n.impact==='medium' ? 1.5 : 0.5;
+
+    // Keyword amplifiers — certain words boost the score
+    var t = (n.headline+' '+(n.body||'')).toLowerCase();
+    var amplifier = 1.0;
+    if(t.includes('hormuz') || t.includes('blockade'))        amplifier = 1.8;
+    else if(t.includes('nuclear') || t.includes('ballistic')) amplifier = 1.6;
+    else if(t.includes('invasion') || t.includes('war'))      amplifier = 1.5;
+    else if(t.includes('missile') || t.includes('airstrike')) amplifier = 1.3;
+    else if(t.includes('ceasefire') || t.includes('talks'))   amplifier = 0.6; // de-escalation
+    else if(t.includes('negoti') || t.includes('deal'))       amplifier = 0.7;
+
+    totalScore   += impactScore * recencyWeight * amplifier;
+    maxPossible  += 3 * recencyWeight;
+  });
+
+  var pctRaw = maxPossible > 0 ? (totalScore / maxPossible) : 0;
+
+  // Map to 4 levels
+  var level, color, pct;
+  if(pctRaw >= 0.72){
+    level='CRITICAL'; color='#e63946'; pct=Math.min(98, 72+Math.round(pctRaw*30));
+  } else if(pctRaw >= 0.48){
+    level='ELEVATED'; color='#f4a261'; pct=Math.round(48+pctRaw*40);
+  } else if(pctRaw >= 0.28){
+    level='GUARDED';  color='#f4d03f'; pct=Math.round(28+pctRaw*40);
+  } else {
+    level='LOW';      color='#2ec4b6'; pct=Math.max(8,  Math.round(pctRaw*60));
+  }
+
+  return {level:level, score:Math.round(pctRaw*100), pct:pct, color:color};
+}
+
+function updateThreatDisplay(){
+  var t = calcThreatLevel();
+
+  // Update threat value text
+  var valEl = document.querySelector('.threat-val');
+  if(valEl){ valEl.textContent=t.level; valEl.style.color=t.color; }
+
+  // Update threat bar fill
+  var fillEl = document.querySelector('.threat-fill');
+  if(fillEl){
+    fillEl.style.width = t.pct+'%';
+    fillEl.style.background = 'linear-gradient(90deg, '+t.color+'99, '+t.color+')';
+    fillEl.style.transition = 'width 1.2s ease, background 1.2s ease';
+  }
+
+  // Update threat label color on the border
+  var threatBox = document.querySelector('.threat');
+  if(threatBox){
+    threatBox.style.borderLeftColor = t.color;
+    threatBox.style.transition = 'border-color 1.2s ease';
+  }
+
+  // Update status bar threat
+  var statusThreat = document.getElementById('statusThreatVal');
+  if(statusThreat){ statusThreat.textContent=t.level; statusThreat.style.color=t.color; }
+
+  // Update threat description
+  var descEl = document.querySelector('.threat-desc');
+  if(descEl){
+    var highCount  = NEWS.filter(function(n){return n.impact==='high';}).length;
+    var medCount   = NEWS.filter(function(n){return n.impact==='medium';}).length;
+    var topKeyword = getTopKeyword();
+    descEl.textContent = highCount+' HIGH · '+medCount+' MEDIUM impact stories. '+topKeyword+' Risk score: '+t.score+'/100.';
+  }
+}
+
+function getTopKeyword(){
+  var keywords = {
+    'hormuz':'Strait of Hormuz closure risk. ',
+    'nuclear':'Nuclear escalation signals. ',
+    'ballistic':'Ballistic missile activity. ',
+    'airstrike':'Active airstrike operations. ',
+    'missile':'Missile threat elevated. ',
+    'sanction':'Sanctions pressure building. ',
+    'ceasefire':'Ceasefire negotiations active. ',
+    'invasion':'Ground invasion risk. ',
+    'blockade':'Blockade risk flagged. ',
+  };
+  var allText = NEWS.slice(0,6).map(function(n){ return (n.headline+' '+n.body).toLowerCase(); }).join(' ');
+  for(var kw in keywords){
+    if(allText.includes(kw)) return keywords[kw];
+  }
+  return '';
+}
+
+// ── BUILD FEED ────────────────────────────────────────────────────────────────
+function buildFeed(){
+  var feed=document.getElementById('newsFeed');
+  if(!NEWS.length){ feed.innerHTML='<div style="padding:20px;font-family:var(--mono);font-size:10px;color:var(--muted);text-align:center">Loading live stories...</div>'; return; }
+  var visible=tier==='pro'?NEWS:NEWS.filter(function(n){return !n.proOnly;});
+  var locked=NEWS.filter(function(n){return n.proOnly;});
+  var el=document.getElementById('feedNote');
+  if(el) el.textContent=tier==='pro'?NEWS.length+' live stories':visible.length+' of '+NEWS.length+' — upgrade for full feed';
+  var html='';
+  if(tier==='pro'){
+    html+='<div class="briefing-box"><div class="briefing-hdr"><div class="briefing-title">&#9670; PRO MARKET BRIEFING</div><button class="briefing-btn" data-briefing="1">&#9670; Generate</button></div><div class="briefing-out" id="briefing-out"></div><div class="briefing-hint">Claude analyzes all stories into a unified market briefing.</div></div>';
+  }
+  for(var i=0;i<visible.length;i++){
+    var n=visible[i];
+    html+='<div class="ncard '+n.impact+'" style="animation:fadeSlide .3s ease '+(i*.06)+'s both">' +
+      '<div class="nc-meta"><span class="nc-src">'+n.source+'</span><span class="nc-time">'+n.time+'</span><span class="nc-tag '+n.impact+'">'+n.impact+'</span></div>' +
+      '<div class="nc-head">'+n.headline+'</div>' +
+      '<div class="nc-body">'+(n.body||'')+'</div>' +
+      '<div class="nc-ai">' +
+        '<div class="nc-ai-row"><div class="nc-ai-lbl">&#9670; AI Market Analysis</div><button class="live-btn" data-ai-idx="'+i+'">&#9670; Live Claude</button></div>' +
+        '<div class="nc-ai-txt" id="ai-out-'+n.id+'">'+n.ai+'</div>' +
+      '</div>' +
+      (n.url?'<a href="'+n.url+'" target="_blank" class="nc-link">Read full story &rarr;</a>':'')+
+    '</div>';
+  }
+  if(tier==='free'&&locked.length){
+    html+='<div class="pw"><div style="font-size:22px;margin-bottom:8px">&#128274;</div><div class="pw-title">'+locked.length+' more live stories locked</div><div class="pw-sub">Pro subscribers get the full feed, live Claude analysis, custom watchlists, and email alerts.</div><button class="pw-btn" onclick="openModal()">Unlock with Pro &mdash; $9/mo</button></div>';
+  }
+  feed.innerHTML=html;
+}
+
+// ── CLAUDE ────────────────────────────────────────────────────────────────────
+async function runClaudeAnalysis(idx){
+  var visible=tier==='pro'?NEWS:NEWS.filter(function(n){return !n.proOnly;});
+  var n=visible[idx]; if(!n) return;
+  var out=document.getElementById('ai-out-'+n.id);
+  var btn=document.querySelector('[data-ai-idx="'+idx+'"]');
+  if(!out||!btn) return;
+  btn.disabled=true; btn.textContent='Analyzing...';
+  out.innerHTML='<span class="ai-loading">Generating live analysis</span>';
+  try{
+    var res=await fetch(CLAUDE_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:220,messages:[{role:'user',content:'You are a geopolitical risk analyst. Analyze this news in 3-4 sentences: which ETFs/stocks move and direction, a % estimate, and the key reversal risk. Use ticker symbols. Be direct.\n\nHEADLINE: '+n.headline+'\nSUMMARY: '+(n.body||'')}]})});
+    var raw=await res.text();
+    if(!res.ok) throw new Error('HTTP '+res.status+': '+raw.slice(0,100));
+    var data=JSON.parse(raw);
+    if(!data.content||!data.content[0]) throw new Error('Bad response: '+raw.slice(0,100));
+    out.textContent=data.content[0].text;
+    btn.textContent='&#10003; Live Analysis'; btn.style.color='var(--green)'; btn.style.borderColor='var(--green)';
+  }catch(err){
+    out.textContent='Failed: '+err.message;
+    btn.disabled=false; btn.textContent='&#9670; Retry';
+  }
+}
+
+async function runAnalyzeAll(){
+  var out=document.getElementById('briefing-out');
+  var btn=document.querySelector('[data-briefing]');
+  if(!out) return;
+  if(btn){ btn.disabled=true; btn.textContent='Generating...'; }
+  out.style.display='block';
+  out.innerHTML='<span class="ai-loading">Claude is generating your market briefing</span>';
+  var stories=NEWS.slice(0,8).map(function(n,i){return (i+1)+'. ['+n.impact.toUpperCase()+'] '+n.headline+': '+n.body;}).join('\n');
+  try{
+    var res=await fetch(CLAUDE_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:500,messages:[{role:'user',content:'You are a senior geopolitical risk analyst. Write a concise market briefing (5-7 sentences) covering: overall risk level, top 3 market moves with tickers and % estimates, one contrarian take, and a one-sentence bottom line.\n\nSTORIES:\n'+stories}]})});
+    var raw=await res.text();
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    var data=JSON.parse(raw);
+    if(!data.content||!data.content[0]) throw new Error('Bad response');
+    out.textContent=data.content[0].text;
+    if(btn){ btn.disabled=false; btn.textContent='&#9670; Regenerate'; }
+  }catch(err){
+    out.textContent='Failed: '+err.message;
+    if(btn){ btn.disabled=false; btn.textContent='&#9670; Retry'; }
+  }
+}
+
+// ── ALERTS ────────────────────────────────────────────────────────────────────
+function renderAlerts(){
+  document.getElementById('alertTags').innerHTML=alerts.map(function(a,i){
+    return '<div class="atag">'+a+'<span class="atag-x" onclick="removeAlert('+i+')">&#215;</span></div>';
+  }).join('');
+}
+function addAlert(){
+  var inp=document.getElementById('alertInp'), v=inp.value.trim().toLowerCase();
+  if(!v||alerts.includes(v)){inp.value='';return;}
+  alerts.push(v); renderAlerts(); inp.value='';
+  toast(tier==='pro'?'ALERT ACTIVE':'ALERT SAVED',tier==='pro'?'Watching for "'+v+'"':'"'+v+'" saved — Pro needed for SMS delivery');
+}
+function removeAlert(i){ alerts.splice(i,1); renderAlerts(); }
+// alertInp listener moved to DOMContentLoaded
+
+// ── WATCHLIST ─────────────────────────────────────────────────────────────────
+function renderWatchTags(){
+  var el=document.getElementById('watchTags'); if(!el) return;
+  el.innerHTML=SYMBOLS.map(function(sym){
+    var isDef=DEFAULT_SYMBOLS.indexOf(sym)>-1;
+    return '<div class="atag">'+sym+(isDef?'':'<span class="atag-x" data-remove-watch="'+sym+'">&#215;</span>')+'</div>';
+  }).join('');
+}
+
+function quickAdd(sym){
+  if(SYMBOLS.indexOf(sym)>-1){ toast('ALREADY IN LIST',sym+' is already on your watchlist'); return; }
+  SYMBOLS.push(sym);
+  if(!SYMBOL_NAMES[sym]) SYMBOL_NAMES[sym]=sym;
+  if(!SYMBOL_COLORS[sym]) SYMBOL_COLORS[sym]='#9b8fef';
+  marketData[sym]={history:[]};
+  fetchQuote(sym).then(function(q){
+    Object.assign(marketData[sym],q);
+    marketData[sym].history.push(q.price);
+    buildMarketCards(); buildTicker(); renderWatchTags();
+    toast('ADDED',sym+' added — live price loaded');
+  }).catch(function(){ toast('NOT FOUND',sym+' — verify the ticker symbol'); SYMBOLS.splice(SYMBOLS.indexOf(sym),1); delete marketData[sym]; });
+  renderWatchTags();
+}
+
+function addToWatchlist(){
+  var inp=document.getElementById('watchInp'); if(!inp) return;
+  var sym=inp.value.trim().toUpperCase().replace(/[^A-Z]/g,'');
+  if(sym){ quickAdd(sym); inp.value=''; }
+}
+
+function removeFromWatchlist(sym){
+  var idx=SYMBOLS.indexOf(sym); if(idx>-1) SYMBOLS.splice(idx,1);
+  delete marketData[sym];
+  buildMarketCards(); buildTicker(); renderWatchTags();
+}
+
+// ── PRO SECTIONS ──────────────────────────────────────────────────────────────
+var QUICK_CHIPS = ['NOC','XOM','CVX','TLT','SPY','ZIM','GD','SLV','OXY','QQQ','LHX','STNG'];
+
+function buildProSections(){
+  var el=document.getElementById('proSections');
+  if(tier==='pro'){
+    var chips=QUICK_CHIPS.map(function(s){ return '<button class="chip" data-quick-add="'+s+'">'+s+'</button>'; }).join('');
+    el.innerHTML=
+      '<div class="sec-hdr" style="margin-bottom:10px;margin-top:4px"><div class="sec-title">My Watchlist</div><div class="sec-note" style="color:var(--green);font-size:8px">PRO</div></div>' +
+      '<div class="alert-box" style="padding:12px;margin-bottom:12px">' +
+        '<div style="font-size:10px;color:var(--muted);margin-bottom:8px;line-height:1.5">Add any ticker. Pulls live Finnhub prices instantly.</div>' +
+        '<div class="alert-row" style="margin:0 0 8px">' +
+          '<input class="alert-inp" id="watchInp" placeholder="e.g. BP, TSM..." style="text-transform:uppercase"/>' +
+          '<button class="alert-add" onclick="addToWatchlist()">+</button>' +
+        '</div>' +
+        '<div id="watchTags" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px"></div>' +
+        '<div class="chip-label">Quick add:</div><div class="chips">'+chips+'</div>' +
+      '</div>' +
+      '<div class="sec-hdr" style="margin-bottom:10px"><div class="sec-title">Email &amp; SMS Alerts</div></div>' +
+      '<div class="alert-box" style="padding:12px;margin-bottom:12px">' +
+        '<div style="font-size:10px;color:var(--muted);margin-bottom:8px;line-height:1.5">Receive SMS within 90 seconds of HIGH impact stories.</div>' +
+        '<input class="alert-inp" style="width:100%;margin-bottom:7px" placeholder="+1 555 000 0000"/>' +
+        '<button class="alert-add" style="width:100%;padding:9px;font-size:9px" onclick="toast(\'SMS ACTIVE\',\'You will receive texts for HIGH impact events.\')">Save Number</button>' +
+      '</div>' +
+      '<div class="sec-hdr" style="margin-bottom:10px"><div class="sec-title">Export Report</div></div>' +
+      '<div class="alert-box" style="padding:12px">' +
+        '<div style="font-size:10px;color:var(--muted);margin-bottom:6px;line-height:1.5">Download today\'s full intelligence briefing.</div>' +
+        '<button class="export-btn" onclick="exportReport()">&#11015; Download Daily Report</button>' +
+      '</div>';
+    renderWatchTags();
+    var inp=document.getElementById('watchInp');
+    if(inp) inp.addEventListener('keydown',function(e){if(e.key==='Enter') addToWatchlist();});
+  } else {
+    el.innerHTML=
+      '<div class="locked-box"><div class="lb-title">&#128200; Custom Watchlist</div><div class="lb-sub">Track any ticker alongside the conflict. Live prices, candlestick charts. Pro only.</div><button class="lb-btn" onclick="openModal()">Unlock with Pro</button></div>' +
+      '<div class="locked-box"><div class="lb-title">&#128225; Email &amp; SMS Alerts</div><div class="lb-sub">Get notified within 90 seconds of HIGH impact stories. Pro only.</div><button class="lb-btn" onclick="openModal()">Unlock with Pro</button></div>' +
+      '<div class="locked-box"><div class="lb-title">&#128196; Daily PDF Report</div><div class="lb-sub">Formatted morning briefing with full AI analysis. Pro only.</div><button class="lb-btn" onclick="openModal()">Unlock with Pro</button></div>';
+  }
+}
+
+// ── EXPORT ────────────────────────────────────────────────────────────────────
+function exportReport(){
+  toast('GENERATING','Downloading your briefing...');
+  setTimeout(function(){
+    var mkt=SYMBOLS.map(function(s){ var d=marketData[s]; return d&&d.price?s+' ('+SYMBOL_NAMES[s]+'): $'+d.price.toFixed(2)+' '+(d.changePct>=0?'+':'')+d.changePct.toFixed(2)+'%':s+': N/A'; }).join('\n');
+    var txt='CONFLICTSURGE PRO — DAILY INTELLIGENCE REPORT\n'+new Date().toUTCString()+'\n\nLIVE MARKET SNAPSHOT\n'+mkt+'\n\nINTELLIGENCE FEED\n'+NEWS.map(function(n){return '['+n.impact.toUpperCase()+'] '+n.headline+'\n'+n.source+' · '+n.time+'\n\n'+n.body+'\n\nAI: '+n.ai+'\n\n---\n';}).join('');
+    var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));
+    a.download='conflictsurge-'+new Date().toISOString().slice(0,10)+'.txt'; a.click();
+  },600);
+}
+
+// ── MODAL ─────────────────────────────────────────────────────────────────────
+function openModal(){ document.getElementById('upgradeModal').classList.add('open'); }
+function closeModal(){ document.getElementById('upgradeModal').classList.remove('open'); }
+function activatePro(){
+  // Close any open modals
+  closeModal();
+  closeStripeModal();
+  tier='pro';
+  var pill=document.getElementById('tierPill'); if(pill){pill.textContent='PRO';pill.className='tier-pill pro';}
+  var btn=document.getElementById('upgradeBtn'); if(btn) btn.style.display='none';
+  buildFeed(); buildProSections();
+  toast('&#127881; PRO ACTIVATED','Full feed, watchlist & Claude analysis unlocked.');
+}
+// upgradeModal listener moved to DOMContentLoaded
+
+// ── TOAST ─────────────────────────────────────────────────────────────────────
+var _tt;
+function toast(title,body){
+  clearTimeout(_tt);
+  document.getElementById('toastTitle').innerHTML=title;
+  document.getElementById('toastBody').textContent=body;
+  var t=document.getElementById('toast'); t.classList.add('show');
+  _tt=setTimeout(function(){t.classList.remove('show');},5000);
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', function(){
+  buildTicker(); buildMarketCards(); buildFeed(); renderAlerts(); buildProSections();
+  fetchAllQuotes(); setInterval(fetchAllQuotes,REFRESH_MS);
+  fetchNews();     setInterval(fetchNews,NEWS_REFRESH);
+
+  // Safe event listeners
+  var sm = document.getElementById('stripeModal');
+  if(sm) sm.addEventListener('click', function(e){ if(e.target.id==='stripeModal') closeStripeModal(); });
+
+  var um = document.getElementById('upgradeModal');
+  if(um) um.addEventListener('click', function(e){ if(e.target.id==='upgradeModal') closeModal(); });
+
+  var ai = document.getElementById('alertInp');
+  if(ai) ai.addEventListener('keydown', function(e){ if(e.key==='Enter') addAlert(); });
+});
+
+// ── STRIPE CHECKOUT ──────────────────────────────────────────────────────────
+var selectedPlan = 'pro';
+
+function openStripeModal(plan){
+  selectedPlan = plan || 'pro';
+  var title  = document.querySelector('.stripe-title');
+  var price  = document.querySelector('.stripe-plan-price');
+  var name   = document.querySelector('.stripe-plan-name');
+  var note   = document.querySelector('.stripe-plan-note');
+  if(plan === 'institutional'){
+    if(title) title.textContent = 'Subscribe to ConflictSurge Institutional';
+    if(name)  name.textContent  = 'Institutional Plan';
+    if(price) price.innerHTML   = '$49<span style="font-size:12px;font-weight:400">/mo per seat</span>';
+    if(note)  note.textContent  = 'EVERYTHING IN PRO · API ACCESS · TEAM SEATS · CUSTOM INTEGRATIONS';
+  } else {
+    if(title) title.textContent = 'Subscribe to ConflictSurge Pro';
+    if(name)  name.textContent  = 'Pro Plan';
+    if(price) price.innerHTML   = '$9<span style="font-size:12px;font-weight:400">/mo</span>';
+    if(note)  note.textContent  = 'FULL FEED · CLAUDE ANALYSIS · LIVE CHARTS · ALERTS';
+  }
+  document.getElementById('stripeFormBody').style.display = 'block';
+  document.getElementById('stripeSuccess').style.display  = 'none';
+  document.getElementById('stripeModal').classList.add('open');
+}
+
+function closeStripeModal(){
+  document.getElementById('stripeModal').classList.remove('open');
+}
+
+// Format card number with spaces
+function fmtCard(inp){
+  var v = inp.value.replace(/\D/g,'').slice(0,16);
+  inp.value = v.match(/.{1,4}/g) ? v.match(/.{1,4}/g).join(' ') : v;
+}
+
+// Format expiry
+function fmtExp(inp){
+  var v = inp.value.replace(/\D/g,'').slice(0,4);
+  if(v.length > 2) v = v.slice(0,2)+' / '+v.slice(2);
+  inp.value = v;
+}
+
+function validateStripeForm(){
+  var email = document.getElementById('s-email').value.trim();
+  var card  = document.getElementById('s-card').value.replace(/\s/g,'');
+  var exp   = document.getElementById('s-exp').value.replace(/\s/g,'').replace('/','');
+  var cvc   = document.getElementById('s-cvc').value.trim();
+  if(!email || !email.includes('@')){ toast('MISSING INFO','Please enter a valid email address.'); return false; }
+  if(card.length < 15){ toast('MISSING INFO','Please enter a valid card number.'); return false; }
+  if(exp.length < 4){   toast('MISSING INFO','Please enter a valid expiry date.'); return false; }
+  if(cvc.length < 3){   toast('MISSING INFO','Please enter your CVC.'); return false; }
+  return true;
+}
+
+async function handleStripeSubmit(){
+  if(!validateStripeForm()) return;
+  var btn = document.getElementById('stripePayBtn');
+  btn.classList.add('loading'); btn.disabled = true;
+
+  // ── PRODUCTION NOTE ──────────────────────────────────────────────────────
+  // In production, replace this timeout with a real Stripe.js call:
+  //
+  // const stripe = Stripe('YOUR_PUBLISHABLE_KEY');
+  // const {paymentMethod, error} = await stripe.createPaymentMethod({
+  //   type: 'card',
+  //   card: cardElement, // Stripe Elements card element
+  //   billing_details: { email: document.getElementById('s-email').value }
+  // });
+  // Then POST paymentMethod.id to your backend to create the subscription.
+  // ─────────────────────────────────────────────────────────────────────────
+
+  await new Promise(function(r){ setTimeout(r, 2000); }); // Simulated processing
+
+  btn.classList.remove('loading'); btn.disabled = false;
+
+  // Show success
+  document.getElementById('stripeFormBody').style.display = 'none';
+  document.getElementById('stripeSuccess').style.display  = 'block';
+}
+
+function completeStripeSuccess(){
+  closeStripeModal();
+  // Activate pro tier
+  activatePro();
+}
+
+// stripeModal listener moved to DOMContentLoaded
+
+// Wire upgrade buttons to Stripe modal instead of the old modal
+// Override openModal to open stripe modal
+function openModal(){ openStripeModal('pro'); }
+
+</script>
+
+<!-- STRIPE CHECKOUT MODAL -->
+<div class="stripe-modal-bg" id="stripeModal">
+  <div class="stripe-modal">
+    <div class="stripe-hdr" style="display:flex;align-items:flex-start;justify-content:space-between;">
+      <div>
+        <div class="stripe-title">Subscribe to ConflictSurge Pro</div>
+        <div class="stripe-sub">Billed monthly. Cancel anytime. 7-day free trial.</div>
+      </div>
+      <button onclick="closeStripeModal()" style="background:transparent;border:none;color:var(--muted);font-size:20px;cursor:pointer;padding:0;line-height:1;margin-left:16px;flex-shrink:0;" onmouseover="this.style.color='var(--text)'" onmouseout="this.style.color='var(--muted)'">&times;</button>
+    </div>
+    <div class="stripe-body" id="stripeFormBody">
+      <div class="stripe-plan">
+        <div class="stripe-plan-row">
+          <div class="stripe-plan-name">Pro Plan</div>
+          <div class="stripe-plan-price">$9<span style="font-size:12px;font-weight:400">/mo</span></div>
+        </div>
+        <div class="stripe-plan-note">FULL FEED &nbsp;·&nbsp; CLAUDE ANALYSIS &nbsp;·&nbsp; LIVE CHARTS &nbsp;·&nbsp; ALERTS</div>
+      </div>
+
+      <div class="stripe-divider"></div>
+
+      <div class="stripe-field-label">Email address</div>
+      <input class="stripe-input" id="s-email" type="email" placeholder="you@example.com" />
+
+      <div class="stripe-field-label">Card number</div>
+      <input class="stripe-input" id="s-card" type="text" placeholder="1234 5678 9012 3456" maxlength="19" oninput="fmtCard(this)" />
+
+      <div class="stripe-row">
+        <div>
+          <div class="stripe-field-label">Expiry</div>
+          <input class="stripe-input" id="s-exp" type="text" placeholder="MM / YY" maxlength="7" oninput="fmtExp(this)" />
+        </div>
+        <div>
+          <div class="stripe-field-label">CVC</div>
+          <input class="stripe-input" id="s-cvc" type="text" placeholder="123" maxlength="4" />
+        </div>
+      </div>
+
+      <div class="stripe-secure">
+        <span class="stripe-lock">&#128274;</span>
+        <span>SECURED BY STRIPE &nbsp;·&nbsp; 256-BIT SSL ENCRYPTION &nbsp;·&nbsp; PCI DSS COMPLIANT</span>
+      </div>
+
+      <button class="stripe-pay-btn" id="stripePayBtn" onclick="handleStripeSubmit()">
+        <span class="btn-text">Start 7-Day Free Trial &rarr;</span>
+        <div class="btn-spinner"></div>
+      </button>
+
+      <div class="stripe-terms">
+        By subscribing you agree to our <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a>.<br>
+        Your card won't be charged until after the 7-day trial. Cancel anytime.
+      </div>
+      <div style="text-align:center;margin-top:14px;padding-top:14px;border-top:1px solid #1a1a2e;">
+        <span onclick="activatePro()" style="font-family:var(--mono);font-size:8px;letter-spacing:1px;color:#3a3a5a;cursor:pointer;text-transform:uppercase;" onmouseover="this.style.color='var(--muted)'" onmouseout="this.style.color='#3a3a5a'">&#9650; Skip payment &amp; activate Pro (demo mode)</span>
+      </div>
+    </div>
+
+    <div class="stripe-success" id="stripeSuccess">
+      <div class="stripe-success-icon">&#127881;</div>
+      <div class="stripe-success-title">You're on Pro!</div>
+      <div class="stripe-success-sub">Welcome to ConflictSurge Pro. Your full feed, live charts, and Claude analysis are now unlocked. Check your email for a receipt.</div>
+      <button class="stripe-success-btn" onclick="completeStripeSuccess()">Start Monitoring &rarr;</button>
+    </div>
+  </div>
+</div>
+
+<!-- SITE FOOTER -->
+<footer class="site-footer">
+  <div class="footer-grid">
+    <div class="footer-brand">
+      <div class="footer-logo">CONFLICT<span>SURGE</span></div>
+      <p>Real-time Middle East conflict intelligence mapped to financial markets. Built for retail investors who need to stay ahead of geopolitical risk.</p>
+    </div>
+    <div>
+      <div class="footer-col-title">Product</div>
+      <ul class="footer-links">
+        <li><a href="#">Live Feed</a></li>
+        <li><a href="#">Market Data</a></li>
+        <li><a href="#">AI Analysis</a></li>
+        <li><a href="#" onclick="openStripeModal('pro');return false;">Pro — $9/mo</a></li>
+        <li><a href="#" onclick="openStripeModal('institutional');return false;">Institutional — $49/mo</a></li>
+      </ul>
+    </div>
+    <div>
+      <div class="footer-col-title">Company</div>
+      <ul class="footer-links">
+        <li><a href="#">About</a></li>
+        <li><a href="#">Blog</a></li>
+        <li><a href="#">Careers</a></li>
+        <li><a href="#">Press</a></li>
+        <li><a href="#">Contact</a></li>
+      </ul>
+    </div>
+    <div>
+      <div class="footer-col-title">Legal</div>
+      <ul class="footer-links">
+        <li><a href="#">Terms of Service</a></li>
+        <li><a href="#">Privacy Policy</a></li>
+        <li><a href="#">Cookie Policy</a></li>
+        <li><a href="#">Disclaimer</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <div class="footer-copy">&copy; 2026 CONFLICTSURGE. ALL RIGHTS RESERVED.</div>
+    <div class="footer-badges">
+      <div class="footer-badge">&#128274; SSL Secured</div>
+      <div class="footer-badge">&#9679; Live Data</div>
+      <div class="footer-badge">Powered by Finnhub &amp; Claude</div>
+    </div>
+  </div>
+  <div class="footer-disclaimer">
+    DISCLAIMER: ConflictSurge is for informational purposes only and does not constitute financial, investment, or trading advice. All market data is provided as-is with no guarantee of accuracy or timeliness. Past performance of any security or strategy mentioned is not indicative of future results. Always consult a licensed financial advisor before making investment decisions. ConflictSurge is not affiliated with any government agency, intelligence service, or financial institution. News summaries and AI-generated analysis are automated and may contain errors or omissions.
+  </div>
+</footer>
+
+</body>
+</html>
